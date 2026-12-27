@@ -1,6 +1,6 @@
 # shuttumani-s2s
 
-Self-hosted, CPU-only, low-memory Malayalam Speech-to-Speech (S2S) API server written in Go, designed for an **Ubuntu 24.04 VM with 2 vCPU and 4 GB RAM**.
+Self-hosted, CPU-only, low-memory Malayalam Speech-to-Speech (S2S) API server written in Go
 
 ---
 
