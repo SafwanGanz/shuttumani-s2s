@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>shuttumani-s2s — Malayalam S2S Playground</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #141822;
+      --panel-2: #1c2230;
+      --border: #2a3346;
+      --text: #eef1f7;
+      --muted: #8e9ab2;
+      --accent: #6d7cff;
+      --accent-2: #a855f7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #1a1f36 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(20, 24, 34, 0.85);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+    .conn {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input, select, textarea, button {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+    }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none;
+      color: #fff;
+    }
+    button.danger {
+      background: #3a1a22;
+      border-color: #7a2d3d;
+      color: #ffb3c1;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main {
+      max-width: 1040px;
+      margin: 22px auto;
+      padding: 0 20px 48px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+      justify-content: center;
+    }
+    .tab {
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 18px;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .hidden { display: none; }
+
+    /* S2S Call Stage */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 28px 16px 22px;
+      gap: 16px;
+    }
+    .orb-wrap {
+      position: relative;
+      width: 156px;
+      height: 156px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .orb-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(109, 124, 255, 0.25);
+      transform: scale(1);
+      transition: transform 0.08s linear, border-color 0.2s;
+      pointer-events: none;
+    }
+    .orb {
+      position: relative;
+      z-index: 1;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: none;
+      background: radial-gradient(circle at 35% 30%, #818cf8, #4f46e5 55%, #312e81);
+      box-shadow: 0 0 36px rgba(109, 124, 255, 0.35);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .orb.listening {
+      background: radial-gradient(circle at 35% 30%, #4ade80, #16a34a 58%, #14532d);
+      box-shadow: 0 0 42px rgba(34, 197, 94, 0.55);
+    }
+    .orb.thinking {
+      background: radial-gradient(circle at 35% 30%, #fbbf24, #d97706 58%, #78350f);
+      box-shadow: 0 0 42px rgba(245, 158, 11, 0.5);
+    }
+    .orb.speaking {
+      background: radial-gradient(circle at 35% 30%, #c084fc, #7c3aed 58%, #3b0764);
+      box-shadow: 0 0 48px rgba(168, 85, 247, 0.65);
+    }
+    .orb-state {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .orb-sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .meter-wrap {
+      width: 240px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+    .meter {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #6d7cff, #a855f7);
+      transition: width 0.05s linear;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .badge {
+      font-size: 0.76rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .badge.ok { border-color: #166534; color: #86efac; }
+    .badge.err { border-color: #7f1d1d; color: #fca5a5; }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .chat-box {
+      background: #0c0f16;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 190px;
+      max-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      padding: 9px 14px;
+      border-radius: 12px;
+      max-width: 82%;
+      white-space: pre-wrap;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #233058;
+      border: 1px solid #394e8c;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .msg .who {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .log {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      max-height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    .stat {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    textarea { width: 100%; min-height: 86px; resize: vertical; }
+    audio { width: 100%; margin-top: 10px; }
+    details summary {
+      cursor: pointer;
+      font-size: 0.88rem;
+      color: var(--muted);
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="statusDot" class="dot"></span>
+      <span>shuttumani-s2s</span>
+      <span class="badge" style="font-weight:500;">Meera S2S Playground</span>
+    </div>
+    <div class="conn">
+      <input id="baseUrl" type="text" style="width:205px" placeholder="http://127.0.0.1:8080" />
+      <input id="apiKey" type="password" style="width:210px" placeholder="Bearer API Key" />
+      <button id="checkBtn">Check Status</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="badges" style="margin-bottom:16px;">
+      <span id="badgeHealth" class="badge">health: checking</span>
+      <span id="badgeSTT" class="badge">stt: unknown</span>
+      <span id="badgeLLM" class="badge">llm: unknown</span>
+      <span id="badgeTTS" class="badge">tts: unknown</span>
+      <span id="badgeWS" class="badge">ws: disconnected</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="s2s">🎙️ Live S2S Voice Call</button>
+      <button class="tab" data-tab="tts">TTS Studio</button>
+      <button class="tab" data-tab="stt">STT Tester</button>
+      <button class="tab" data-tab="chat">Chat LLM</button>
+    </div>
+
+    <!-- PRIMARY S2S VOICE CALL -->
+    <section id="tab-s2s">
+      <div class="card stage">
+        <div class="orb-wrap">
+          <div id="orbRing" class="orb-ring"></div>
+          <button id="callOrb" class="orb">
+            <span id="orbIcon" style="font-size:1.7rem;">🎙️</span>
+            <span id="orbLabel">Start Call</span>
+          </button>
+        </div>
+        <div>
+          <div id="orbState" class="orb-state">Ready to talk with Meera</div>
+          <div id="orbSub" class="orb-sub">Streams 16 kHz mono PCM over binary WebSocket frames with instant PCM playback</div>
+        </div>
+        <div class="meter-wrap"><div id="micMeter" class="meter"></div></div>
+        <div class="controls-row">
+          <button id="commitBtn" disabled>Send Turn Now</button>
+          <button id="bargeInBtn" class="danger" disabled>Interrupt (Barge-In)</button>
+          <button id="resetBtn" disabled>Reset Chat</button>
+          <span id="latencyBadge" class="badge">first_audio: --</span>
+          <span id="rxBadge" class="badge">rx: 0 B</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="grid" style="margin-bottom:14px;">
+          <label>Voice
+            <select id="rtVoice">
+              <option value="ml-IN-SobhanaNeural">ml-IN-SobhanaNeural (Meera)</option>
+              <option value="ml-IN-MidhunNeural">ml-IN-MidhunNeural</option>
+            </select>
+          </label>
+          <label>Streaming Output Format
+            <select id="rtFormat">
+              <option value="pcm" selected>pcm (instant zero-buffer playback)</option>
+              <option value="mp3">mp3 (plays on turn done)</option>
+              <option value="wav">wav (plays on turn done)</option>
+            </select>
+          </label>
+          <label>Output Sample Rate
+            <select id="rtSampleRate">
+              <option value="24000" selected>24000 Hz</option>
+              <option value="16000">16000 Hz</option>
+            </select>
+          </label>
+          <label>Barge-In Detection
+            <select id="rtBargeIn">
+              <option value="true" selected>Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="rtChat" class="chat-box"></div>
+        <div class="row">
+          <input id="rtTextInput" style="flex:1" placeholder="മലയാളത്തിൽ ടൈപ്പ് ചെയ്ത് ടെസ്റ്റ് ചെയ്യാം... (Or type directly without mic)" />
+          <button id="rtSendTextBtn" class="primary" disabled>Send Text</button>
+        </div>
+        <audio id="rtAudio" class="hidden" controls></audio>
+      </div>
+
+      <div class="card">
+        <details>
+          <summary>Developer Event Log (JSON WebSocket frames)</summary>
+          <div id="rtLog" class="log" style="margin-top:10px;"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- TTS STUDIO -->
+    <section id="tab-tts" class="card hidden">
+      <h2 style="margin-top:0;">Streaming Malayalam TTS (Sobhana Neural)</h2>
+      <div class="row" style="margin-top:0; margin-bottom:10px;">
+        <button class="tts-sample" data-text="ഹലോ! ഞാൻ മീരയാണ്. ഇന്ന് എങ്ങനെയുണ്ട്?">Greeting</button>
+        <button class="tts-sample" data-text="ഓഹ്, അത് വളരെ നല്ല കാര്യമാണല്ലോ! കേട്ടിട്ട് സന്തോഷമായി.">Friendly</button>
+        <button class="tts-sample" data-text="നമസ്കാരം! എന്ത് സഹായമാണ് ഇന്ന് വേണ്ടത്?">Help</button>
+      </div>
+      <textarea id="ttsText">ഹലോ! ഞാൻ മീരയാണ്. ഇന്ന് എങ്ങനെയുണ്ട്?</textarea>
+      <div class="grid" style="margin-top:12px;">
+        <label>Voice
+          <select id="ttsVoice">
+            <option value="ml-IN-SobhanaNeural">ml-IN-SobhanaNeural</option>
+            <option value="ml-IN-MidhunNeural">ml-IN-MidhunNeural</option>
+          </select>
+        </label>
+        <label>Format
+          <select id="ttsFormat">
+            <option value="pcm" selected>pcm (s16le, instant streaming)</option>
+            <option value="mp3">mp3</option>
+            <option value="wav">wav</option>
+          </select>
+        </label>
+        <label>Sample Rate
+          <select id="ttsSampleRate">
+            <option value="24000">24000 Hz</option>
+            <option value="16000">16000 Hz</option>
+          </select>
+        </label>
+        <label>Speaking Rate
+          <input id="ttsRate" value="+0%" />
+        </label>
+      </div>
+      <div class="row">
+        <button id="ttsRunBtn" class="primary">Synthesize &amp; Play</button>
+        <a id="ttsDownload" class="badge hidden" download="speech.mp3">Download</a>
+        <span id="ttsStat" class="stat"></span>
+      </div>
+      <audio id="ttsAudio" controls></audio>
+    </section>
+
+    <!-- STT TESTER -->
+    <section id="tab-stt" class="card hidden">
+      <h2 style="margin-top:0;">Malayalam Speech-to-Text (IndicConformer INT8)</h2>
+      <div class="row" style="margin-top:0;">
+        <input id="sttFile" type="file" accept="audio/*" />
+        <button id="sttUploadBtn" class="primary">Transcribe File</button>
+        <button id="sttRecBtn">Record Mic (WAV)</button>
+        <span id="sttStat" class="stat"></span>
+      </div>
+      <div id="sttResult" class="log" style="margin-top:12px; min-height:90px;">Transcript will appear here...</div>
+    </section>
+
+    <!-- CHAT LLM -->
+    <section id="tab-chat" class="card hidden">
+      <h2 style="margin-top:0;">Local LLM Chat (Qwen3-0.6B-Q4_K_M)</h2>
+      <div id="chatBox" class="chat-box"></div>
+      <div class="row">
+        <input id="chatInput" style="flex:1" placeholder="ഹായ് മീര, എങ്ങനെയുണ്ട്?" />
+        <label style="flex-direction:row; align-items:center; gap:6px;">
+          <input id="chatStream" type="checkbox" checked /> Stream SSE
+        </label>
+        <button id="chatSendBtn" class="primary">Send</button>
+        <button id="chatClearBtn">Clear</button>
+      </div>
+      <div id="chatStat" class="stat" style="margin-top:8px;"></div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const defaultOrigin = location.protocol.startsWith("http") ? location.origin : "http://127.0.0.1:8080";
+    $("baseUrl").value = localStorage.getItem("sm_base_url") || defaultOrigin;
+    $("apiKey").value = localStorage.getItem("sm_api_key") || "";
+    $("baseUrl").addEventListener("change", () => localStorage.setItem("sm_base_url", $("baseUrl").value.trim()));
+    $("apiKey").addEventListener("change", () => localStorage.setItem("sm_api_key", $("apiKey").value.trim()));
+
+    const baseUrl = () => ($("baseUrl").value.trim() || defaultOrigin).replace(/\/+$/, "");
+    const cleanKey = (raw) => {
+      let k = (raw || "").trim();
+      k = k.replace(/^SHUTTUMANI_API_KEYS=/i, "").replace(/^Bearer\s+/i, "").trim();
+      return k;
+    };
+    const authHeaders = (extra = {}) => {
+      const h = { ...extra };
+      const k = cleanKey($("apiKey").value);
+      if (k) h["Authorization"] = "Bearer " + k;
+      return h;
+    };
+    const setBadge = (id, label, state) => {
+      const el = $(id);
+      el.textContent = label;
+      el.className = "badge" + (state ? " " + state : "");
+    };
+    const logEvent = (line) => {
+      const el = $("rtLog");
+      el.textContent += `[${new Date().toLocaleTimeString()}] ${line}\n`;
+      el.scrollTop = el.scrollHeight;
+    };
+    const addMsg = (box, role, text) => {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = role === "user" ? "You" : "Meera";
+      const body = document.createElement("span");
+      body.textContent = text;
+      div.appendChild(who);
+      div.appendChild(body);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return body;
+    };
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        const name = btn.dataset.tab;
+        ["s2s", "tts", "stt", "chat"].forEach((k) => {
+          $("tab-" + k).classList.toggle("hidden", k !== name);
+        });
+      });
+    });
+
+    async function checkStatus() {
+      try {
+        const h = await fetch(baseUrl() + "/health");
+        setBadge("badgeHealth", h.ok ? "health: ok" : `health: ${h.status}`, h.ok ? "ok" : "err");
+      } catch {
+        setBadge("badgeHealth", "health: offline", "err");
+        $("statusDot").className = "dot err";
+        return;
+      }
+      try {
+        const r = await fetch(baseUrl() + "/ready");
+        const d = await r.json();
+        const c = d.components || {};
+        setBadge("badgeSTT", "stt: " + (c.stt ? "ready" : "offline"), c.stt ? "ok" : "err");
+        setBadge("badgeLLM", "llm: " + (c.llm ? "ready" : "offline"), c.llm ? "ok" : "err");
+        setBadge("badgeTTS", "tts: " + (c.tts ? "ready" : "offline"), c.tts ? "ok" : "err");
+        $("statusDot").className = r.ok ? "dot ok" : "dot warn";
+      } catch {
+        $("statusDot").className = "dot warn";
+      }
+    }
+    $("checkBtn").addEventListener("click", checkStatus);
+
+    // --- Real-Time S2S Voice Call Engine ---
+    let ws = null;
+    let micCtx = null, micStream = null, micNode = null;
+    let playCtx = null, nextPlayTime = 0, playSources = [];
+    let rxBytes = 0, turnStartTs = 0, firstAudioSeen = false;
+    let fallbackChunks = [];
+    let activeAssistantBody = null;
+    let inCall = false;
+
+    function setOrb(mode, title, sub) {
+      const orb = $("callOrb");
+      orb.className = "orb" + (mode ? " " + mode : "");
+      $("orbState").textContent = title;
+      if (sub) $("orbSub").textContent = sub;
+      $("orbIcon").textContent =
+        mode === "listening" ? "🟢" :
+        mode === "thinking" ? "✨" :
+        mode === "speaking" ? "🔊" : "🎙️";
+      $("orbLabel").textContent = inCall ? "End Call" : "Start Call";
+    }
+
+    function stopPlayback() {
+      for (const s of playSources) {
+        try { s.stop(); } catch {}
+      }
+      playSources = [];
+      if (playCtx) nextPlayTime = playCtx.currentTime;
+      $("rtAudio").pause();
+      fallbackChunks = [];
+    }
+
+    function queuePCMChunk(arrayBuffer, sampleRate) {
+      if (!playCtx) {
+        playCtx = new AudioContext({ sampleRate });
+        nextPlayTime = playCtx.currentTime;
+      }
+      if (playCtx.state === "suspended") playCtx.resume();
+      const view = new Int16Array(arrayBuffer);
+      if (view.length === 0) return;
+      const buf = playCtx.createBuffer(1, view.length, sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < view.length; i++) ch[i] = view[i] / 32768.0;
+
+      const src = playCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(playCtx.destination);
+      const startAt = Math.max(nextPlayTime, playCtx.currentTime + 0.02);
+      src.start(startAt);
+      nextPlayTime = startAt + buf.duration;
+      playSources.push(src);
+      src.onended = () => {
+        playSources = playSources.filter((x) => x !== src);
+        if (playSources.length === 0 && inCall) {
+          setOrb("listening", "Listening...", "Speak Malayalam naturally");
+        }
+      };
+    }
+
+    function setCallControls(connected) {
+      inCall = connected;
+      $("commitBtn").disabled = !connected;
+      $("bargeInBtn").disabled = !connected;
+      $("resetBtn").disabled = !connected;
+      $("rtSendTextBtn").disabled = !connected;
+      setBadge("badgeWS", connected ? "ws: connected" : "ws: disconnected", connected ? "ok" : "");
+    }
+
+    async function startCall() {
+      const wsBase = baseUrl().replace(/^http/, "ws");
+      const key = cleanKey($("apiKey").value);
+      if (!key) {
+        setOrb("", "Enter your API key first", "Paste only the key value into the top-right box");
+        $("apiKey").focus();
+        return;
+      }
+      $("apiKey").value = key;
+      localStorage.setItem("sm_api_key", key);
+      // Pre-create and unlock AudioContext inside user gesture so browsers never block streamed playback.
+      const srInit = parseInt($("rtSampleRate").value, 10);
+      if (!playCtx || playCtx.sampleRate !== srInit) {
+        if (playCtx) { try { playCtx.close(); } catch {} }
+        playCtx = new AudioContext({ sampleRate: srInit });
+        nextPlayTime = playCtx.currentTime;
+      }
+      if (playCtx.state === "suspended") { try { await playCtx.resume(); } catch {} }
+      const url = `${wsBase}/v1/realtime?api_key=${encodeURIComponent(key)}`;
+      ws = new WebSocket(url);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = async () => {
+        setCallControls(true);
+        const fmt = $("rtFormat").value;
+        const sr = parseInt($("rtSampleRate").value, 10);
+        ws.send(JSON.stringify({
+          type: "session.update",
+          session: {
+            input_format: "pcm_s16le",
+            input_sample_rate: 16000,
+            input_channels: 1,
+            output_format: fmt,
+            output_sample_rate: sr,
+            output_channels: 1,
+            voice: $("rtVoice").value,
+            barge_in_enabled: $("rtBargeIn").value === "true"
+          }
+        }));
+        logEvent("WS connected; session.update sent");
+        try {
+          await startMicStream();
+          setOrb("listening", "Listening...", "Speak Malayalam — VAD auto-detects when you stop");
+        } catch (err) {
+          setOrb("listening", "Connected (No Mic)", "Mic unavailable — type a message below to test S2S");
+          logEvent("Mic error: " + err.message);
+        }
+      };
+
+      ws.onmessage = (evt) => {
+        if (evt.data instanceof ArrayBuffer) {
+          rxBytes += evt.data.byteLength;
+          $("rxBadge").textContent = `rx: ${rxBytes} B`;
+          if (!firstAudioSeen && turnStartTs > 0) {
+            firstAudioSeen = true;
+            $("latencyBadge").textContent = `first_audio: ${Math.round(performance.now() - turnStartTs)}ms`;
+          }
+          setOrb("speaking", "Meera is speaking...", "Start speaking or click Interrupt for barge-in");
+          if ($("rtFormat").value === "pcm") {
+            queuePCMChunk(evt.data, parseInt($("rtSampleRate").value, 10));
+          } else {
+            fallbackChunks.push(new Uint8Array(evt.data));
+          }
+          return;
+        }
+        try {
+          const ev = JSON.parse(evt.data);
+          logEvent("← " + JSON.stringify(ev));
+          if (ev.type === "input_audio.speech_started") {
+            setOrb("listening", "Hearing you...", "Keep speaking");
+          } else if (ev.type === "input_audio.speech_stopped") {
+            turnStartTs = performance.now();
+            firstAudioSeen = false;
+            setOrb("thinking", "Thinking...", "Transcribing & generating Meera's reply");
+          } else if (ev.type === "conversation.item.created" && ev.text) {
+            addMsg($("rtChat"), "user", ev.text);
+          } else if (ev.type === "response.created") {
+            rxBytes = 0;
+            fallbackChunks = [];
+            firstAudioSeen = false;
+            if (turnStartTs === 0) turnStartTs = performance.now();
+            activeAssistantBody = addMsg($("rtChat"), "assistant", "");
+          } else if (ev.type === "response.text.delta" && activeAssistantBody) {
+            activeAssistantBody.textContent += ev.delta || "";
+            $("rtChat").scrollTop = $("rtChat").scrollHeight;
+          } else if (ev.type === "response.audio.done") {
+            if ($("rtFormat").value !== "pcm" && fallbackChunks.length > 0) {
+              playCollectedAudio(fallbackChunks, $("rtFormat").value, parseInt($("rtSampleRate").value, 10), $("rtAudio"));
+            }
+            turnStartTs = 0;
+            if ($("rtFormat").value !== "pcm" && inCall) {
+              setOrb("listening", "Listening...", "Speak Malayalam naturally");
+            }
+          } else if (ev.type === "response.cancelled") {
+            stopPlayback();
+            turnStartTs = 0;
+            setOrb("listening", "Interrupted — Listening...", "Ready for your next turn");
+          } else if (ev.type === "error") {
+            setOrb("thinking", "Error: " + (ev.message || ev.code), "Check server logs and worker readiness");
+          }
+        } catch {}
+      };
+
+      ws.onclose = (e) => {
+        stopMicStream();
+        stopPlayback();
+        setCallControls(false);
+        setOrb("", `Call ended (WS ${e.code})`, e.reason || "Check API key in top-right box and click Start Call");
+      };
+      ws.onerror = () => logEvent("WebSocket error (verify API key & server status)");
+    }
+
+    function endCall() {
+      if (ws) ws.close();
+      stopMicStream();
+      stopPlayback();
+      setCallControls(false);
+    }
+
+    $("callOrb").addEventListener("click", () => {
+      if (inCall) endCall();
+      else startCall();
+    });
+
+    async function startMicStream() {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      micCtx = new AudioContext();
+      const src = micCtx.createMediaStreamSource(micStream);
+      micNode = micCtx.createScriptProcessor(4096, 1, 1);
+      micNode.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        // Mic level meter
+        let sum = 0;
+        for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+        const rms = Math.sqrt(sum / input.length);
+        const pct = Math.min(100, Math.round(rms * 350));
+        $("micMeter").style.width = pct + "%";
+        $("orbRing").style.transform = `scale(${1 + pct / 300})`;
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          const pcm16 = downsampleToInt16(input, micCtx.sampleRate, 16000);
+          ws.send(pcm16.buffer);
+        }
+      };
+      src.connect(micNode);
+      micNode.connect(micCtx.destination);
+    }
+
+    function stopMicStream() {
+      if (micNode) { micNode.disconnect(); micNode = null; }
+      if (micCtx) { micCtx.close(); micCtx = null; }
+      if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+      $("micMeter").style.width = "0%";
+      $("orbRing").style.transform = "scale(1)";
+    }
+
+    $("commitBtn").addEventListener("click", () => {
+      if (!ws) return;
+      turnStartTs = performance.now();
+      ws.send(JSON.stringify({ type: "input_audio.commit" }));
+      logEvent("→ input_audio.commit");
+    });
+    $("bargeInBtn").addEventListener("click", () => {
+      if (!ws) return;
+      stopPlayback();
+      ws.send(JSON.stringify({ type: "response.cancel" }));
+      logEvent("→ response.cancel");
+    });
+    $("resetBtn").addEventListener("click", () => {
+      if (!ws) return;
+      stopPlayback();
+      ws.send(JSON.stringify({ type: "conversation.reset" }));
+      $("rtChat").innerHTML = "";
+      logEvent("→ conversation.reset");
+    });
+    $("rtSendTextBtn").addEventListener("click", () => {
+      const text = $("rtTextInput").value.trim();
+      if (!text || !ws) return;
+      turnStartTs = performance.now();
+      ws.send(JSON.stringify({ type: "conversation.item.created", text }));
+      logEvent("→ text: " + text);
+      $("rtTextInput").value = "";
+    });
+    $("rtTextInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("rtSendTextBtn").click();
+    });
+
+    function downsampleToInt16(buffer, inRate, outRate) {
+      if (inRate === outRate) {
+        const out = new Int16Array(buffer.length);
+        for (let i = 0; i < buffer.length; i++) {
+          const s = Math.max(-1, Math.min(1, buffer[i]));
+          out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return out;
+      }
+      const ratio = inRate / outRate;
+      const newLen = Math.round(buffer.length / ratio);
+      const out = new Int16Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const idx = Math.min(buffer.length - 1, Math.floor(i * ratio));
+        const s = Math.max(-1, Math.min(1, buffer[idx]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    }
+
+    function wrapPCMAsWAV(pcmBytes, sampleRate, channels = 1) {
+      const hdr = new ArrayBuffer(44);
+      const v = new DataView(hdr);
+      const byteRate = sampleRate * channels * 2;
+      const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      v.setUint32(4, 36 + pcmBytes.length, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true);
+      v.setUint16(22, channels, true);
+      v.setUint32(24, sampleRate, true);
+      v.setUint32(28, byteRate, true);
+      v.setUint16(32, channels * 2, true);
+      v.setUint16(34, 16, true);
+      writeStr(36, "data");
+      v.setUint32(40, pcmBytes.length, true);
+      return new Blob([hdr, pcmBytes], { type: "audio/wav" });
+    }
+
+    function playCollectedAudio(chunks, fmt, sr, audioEl) {
+      const total = chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { merged.set(c, off); off += c.length; }
+      const blob =
+        fmt === "pcm" ? wrapPCMAsWAV(merged, sr, 1) :
+        fmt === "wav" ? new Blob([merged], { type: "audio/wav" }) :
+        new Blob([merged], { type: "audio/mpeg" });
+      audioEl.src = URL.createObjectURL(blob);
+      audioEl.play().catch(() => {});
+    }
+
+    // --- TTS STUDIO ---
+    document.querySelectorAll(".tts-sample").forEach((b) => {
+      b.addEventListener("click", () => { $("ttsText").value = b.dataset.text; });
+    });
+    $("ttsRunBtn").addEventListener("click", async () => {
+      const text = $("ttsText").value.trim();
+      const fmt = $("ttsFormat").value;
+      const sr = parseInt($("ttsSampleRate").value, 10);
+      if (!text) return;
+      $("ttsStat").textContent = "Synthesizing...";
+      $("ttsDownload").classList.add("hidden");
+      const t0 = performance.now();
+      let firstByte = null;
+      try {
+        const resp = await fetch(baseUrl() + "/v1/audio/speech", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            input: text,
+            voice: $("ttsVoice").value,
+            response_format: fmt,
+            sample_rate: sr,
+            rate: $("ttsRate").value.trim() || "+0%"
+          })
+        });
+        if (!resp.ok) {
+          $("ttsStat").textContent = `HTTP ${resp.status}: ${await resp.text()}`;
+          return;
+        }
+        const reader = resp.body.getReader();
+        const chunks = [];
+        let bytes = 0;
+        let carry = new Uint8Array(0);
+        let liveCtx = null;
+        let liveNext = 0;
+        if (fmt === "pcm") {
+          liveCtx = new AudioContext({ sampleRate: sr });
+          if (liveCtx.state === "suspended") await liveCtx.resume();
+          liveNext = liveCtx.currentTime;
+        }
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (firstByte === null) {
+            firstByte = performance.now() - t0;
+          }
+          chunks.push(value);
+          bytes += value.length;
+          $("ttsStat").textContent = `streaming... first_audio=${firstByte.toFixed(0)}ms  bytes=${bytes}`;
+          if (liveCtx) {
+            const combined = new Uint8Array(carry.length + value.length);
+            combined.set(carry, 0);
+            combined.set(value, carry.length);
+            const evenLen = combined.length - (combined.length % 2);
+            carry = combined.slice(evenLen);
+            if (evenLen > 0) {
+              const s16 = new Int16Array(combined.buffer, 0, evenLen / 2);
+              const ab = liveCtx.createBuffer(1, s16.length, sr);
+              const ch = ab.getChannelData(0);
+              for (let i = 0; i < s16.length; i++) ch[i] = s16[i] / 32768.0;
+              const src = liveCtx.createBufferSource();
+              src.buffer = ab;
+              src.connect(liveCtx.destination);
+              const startAt = Math.max(liveNext, liveCtx.currentTime + 0.02);
+              src.start(startAt);
+              liveNext = startAt + ab.duration;
+            }
+          }
+        }
+        $("ttsStat").textContent = `first_audio=${(firstByte || 0).toFixed(0)}ms  total=${(performance.now() - t0).toFixed(0)}ms  bytes=${bytes}`;
+        const total = chunks.reduce((acc, c) => acc + c.length, 0);
+        const merged = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { merged.set(c, off); off += c.length; }
+        const blob =
+          fmt === "pcm" ? wrapPCMAsWAV(merged, sr, 1) :
+          fmt === "wav" ? new Blob([merged], { type: "audio/wav" }) :
+          new Blob([merged], { type: "audio/mpeg" });
+        const blobUrl = URL.createObjectURL(blob);
+        $("ttsAudio").src = blobUrl;
+        if (!liveCtx) {
+          $("ttsAudio").play().catch(() => {});
+        }
+        const dl = $("ttsDownload");
+        dl.href = blobUrl;
+        dl.download = `speech.${fmt === "pcm" ? "wav" : fmt}`;
+        dl.classList.remove("hidden");
+      } catch (e) {
+        $("ttsStat").textContent = "Error: " + e.message;
+      }
+    });
+
+    // --- STT TESTER ---
+    async function transcribeBlob(blob, filename) {
+      $("sttStat").textContent = "Transcribing...";
+      const t0 = performance.now();
+      const form = new FormData();
+      form.append("file", blob, filename);
+      try {
+        const resp = await fetch(baseUrl() + "/v1/audio/transcriptions", {
+          method: "POST",
+          headers: authHeaders(),
+          body: form
+        });
+        const data = await resp.json();
+        $("sttStat").textContent = `${(performance.now() - t0).toFixed(0)}ms (HTTP ${resp.status})`;
+        $("sttResult").textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        $("sttStat").textContent = "Error: " + e.message;
+      }
+    }
+    $("sttUploadBtn").addEventListener("click", () => {
+      const f = $("sttFile").files[0];
+      if (f) transcribeBlob(f, f.name);
+    });
+    let recStream = null, recCtx = null, recNode = null, recBuffers = [];
+    $("sttRecBtn").addEventListener("click", async () => {
+      if (recStream) {
+        const sr = recCtx.sampleRate;
+        recNode.disconnect();
+        recCtx.close();
+        recStream.getTracks().forEach((t) => t.stop());
+        const total = recBuffers.reduce((a, b) => a + b.length, 0);
+        const merged = new Float32Array(total);
+        let off = 0;
+        for (const b of recBuffers) { merged.set(b, off); off += b.length; }
+        const pcm16 = downsampleToInt16(merged, sr, 16000);
+        const wav = wrapPCMAsWAV(new Uint8Array(pcm16.buffer), 16000, 1);
+        recStream = null;
+        $("sttRecBtn").textContent = "Record Mic (WAV)";
+        transcribeBlob(wav, "recording.wav");
+        return;
+      }
+      recBuffers = [];
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recCtx = new AudioContext();
+      const src = recCtx.createMediaStreamSource(recStream);
+      recNode = recCtx.createScriptProcessor(4096, 1, 1);
+      recNode.onaudioprocess = (e) => recBuffers.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      src.connect(recNode);
+      recNode.connect(recCtx.destination);
+      $("sttRecBtn").textContent = "Stop & Transcribe";
+    });
+
+    // --- CHAT COMPLETIONS ---
+    let chatHistory = [];
+    $("chatClearBtn").addEventListener("click", () => {
+      chatHistory = [];
+      $("chatBox").innerHTML = "";
+      $("chatStat").textContent = "";
+    });
+    $("chatSendBtn").addEventListener("click", async () => {
+      const text = $("chatInput").value.trim();
+      if (!text) return;
+      $("chatInput").value = "";
+      chatHistory.push({ role: "user", content: text });
+      addMsg($("chatBox"), "user", text);
+      const replyBody = addMsg($("chatBox"), "assistant", "");
+      const stream = $("chatStream").checked;
+      const t0 = performance.now();
+      let firstTok = null;
+      try {
+        const resp = await fetch(baseUrl() + "/v1/chat/completions", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ messages: chatHistory, stream })
+        });
+        if (!resp.ok) {
+          replyBody.textContent = `HTTP ${resp.status}: ${await resp.text()}`;
+          return;
+        }
+        if (!stream) {
+          const d = await resp.json();
+          const content = d.choices?.[0]?.message?.content || "";
+          replyBody.textContent = content;
+          chatHistory.push({ role: "assistant", content });
+          $("chatStat").textContent = `total=${(performance.now() - t0).toFixed(0)}ms`;
+          return;
+        }
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "", full = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop();
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (payload === "[DONE]") continue;
+            try {
+              const obj = JSON.parse(payload);
+              const delta = obj.choices?.[0]?.delta?.content || "";
+              if (delta) {
+                if (firstTok === null) firstTok = performance.now() - t0;
+                full += delta;
+                replyBody.textContent = full;
+                $("chatBox").scrollTop = $("chatBox").scrollHeight;
+              }
+            } catch {}
+          }
+        }
+        chatHistory.push({ role: "assistant", content: full });
+        $("chatStat").textContent = `first_token=${(firstTok || 0).toFixed(0)}ms  total=${(performance.now() - t0).toFixed(0)}ms`;
+      } catch (e) {
+        replyBody.textContent = "Error: " + e.message;
+      }
+    });
+    $("chatInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("chatSendBtn").click();
+    });
+
+    checkStatus();
+  </script>
+</body>
+</html>

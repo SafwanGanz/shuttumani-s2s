@@ -1,0 +1,25 @@
+[Unit]
+Description=llama.cpp persistent server (Qwen3-0.6B-Q4_K_M) for shuttumani-s2s
+After=network.target
+
+[Service]
+Type=simple
+User=shuttumani
+Group=shuttumani
+WorkingDirectory=/opt/shuttumani-s2s
+ExecStart=/usr/local/bin/llama-server \
+  -m /opt/shuttumani-s2s/models/Qwen3-0.6B-Q4_K_M.gguf \
+  --host 127.0.0.1 \
+  --port 8081 \
+  -t 2 \
+  -c 2048 \
+  --no-webui
+Restart=always
+RestartSec=5
+MemoryMax=1500M
+CPUQuota=180%
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

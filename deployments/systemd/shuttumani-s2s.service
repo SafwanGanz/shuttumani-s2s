@@ -1,0 +1,24 @@
+[Unit]
+Description=shuttumani-s2s Malayalam Speech-to-Speech API
+After=network.target llama-server.service
+Wants=llama-server.service
+
+[Service]
+Type=simple
+User=shuttumani
+Group=shuttumani
+WorkingDirectory=/opt/shuttumani-s2s/src
+EnvironmentFile=/opt/shuttumani-s2s/.env
+Environment=SHUTTUMANI_CONFIG=/opt/shuttumani-s2s/config.yaml
+Environment=SHUTTUMANI_STT_PYTHON=/opt/shuttumani-s2s/venv/bin/python
+Environment=SHUTTUMANI_TTS_PYTHON=/opt/shuttumani-s2s/venv/bin/python
+ExecStart=/opt/shuttumani-s2s/bin/shuttumani-s2s -config /opt/shuttumani-s2s/config.yaml
+Restart=always
+RestartSec=3
+MemoryMax=2200M
+LimitNOFILE=65536
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

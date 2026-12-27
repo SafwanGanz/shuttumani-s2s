@@ -1,0 +1,113 @@
+# shuttumani-s2s configuration
+# Tuned for 2 vCPU / 4 GB RAM CPU-only Ubuntu 24.04 VM.
+
+server:
+  host: "0.0.0.0"
+  port: 8080
+  read_timeout: 30s
+  write_timeout: 0s # Must be 0 for streaming audio/SSE/WebSocket responses
+  idle_timeout: 120s
+  shutdown_timeout: 15s
+  max_upload_bytes: 26214400 # 25 MB
+  log_level: "info"
+  log_format: "json" # "json" or "text"
+
+auth:
+  enabled: true
+  # Loaded from SHUTTUMANI_API_KEYS (comma-separated) or api_keys list below.
+  # Never commit real secrets to version control.
+  api_keys: []
+  allow_query_key_ws: false
+  allowed_origins:
+    - "http://localhost:*"
+    - "https://localhost:*"
+  rate_limit_rpm: 120
+  rate_limit_burst: 30
+
+audio:
+  default_input_sample_rate: 16000
+  default_output_sample_rate: 24000
+  default_channels: 1
+  opus_bitrate: 30000 # 30 kbps default
+  opus_frame_duration_ms: 20 # 20 ms frames
+  opus_application: "voip" # "voip" or "audio"
+  ffmpeg_bin: "ffmpeg"
+  ring_buffer_seconds: 15
+
+vad:
+  # "silero" uses sherpa-onnx silero_vad.onnx inside the persistent worker.
+  # "energy" is a lightweight built-in RMS fallback for testing without models.
+  mode: "silero"
+  model_path: "models/silero_vad.onnx"
+  threshold: 0.5
+  min_silence_duration_ms: 550
+  min_speech_duration_ms: 250
+  max_speech_duration_s: 20
+  window_size_samples: 512 # 32 ms at 16 kHz
+
+stt:
+  python_bin: "python3"
+  worker_script: "workers/sherpa-stt/worker.py"
+  model_dir: "models/indicconformer-ml-int8"
+  model_file: "model.int8.onnx"
+  tokens_file: "tokens.txt"
+  num_threads: 2
+  decoding_method: "greedy_search"
+  max_concurrent: 1 # Prevent overlapping CPU inference on 2 vCPU
+  queue_size: 8
+  request_timeout: 30s
+  startup_timeout: 60s
+  language: "ml"
+
+llm:
+  # Persistent llama.cpp llama-server configuration
+  managed: false # Set true to have shuttumani-s2s spawn & supervise llama-server
+  binary: "llama-server"
+  model_path: "models/Qwen3-0.6B-Q4_K_M.gguf"
+  base_url: "http://127.0.0.1:8081"
+  model_name: "qwen3-0.6b-q4_k_m"
+  threads: 2
+  context_size: 2048
+  max_tokens: 120 # Short spoken replies
+  temperature: 0.7
+  top_p: 0.9
+  disable_thinking: true
+  request_timeout: 45s
+  max_concurrent: 1 # Keep CPU/RAM predictable on 2 vCPU / 4 GB
+  queue_size: 8
+
+tts:
+  python_bin: "python3"
+  worker_script: "workers/edge-tts/worker.py"
+  default_voice: "ml-IN-SobhanaNeural"
+  rate: "+0%"
+  pitch: "+0Hz"
+  volume: "+0%"
+  request_timeout: 20s
+  startup_timeout: 15s
+  max_retries: 2
+  retry_backoff_ms: 300
+  max_concurrent: 2
+  queue_size: 16
+  chunk_bytes: 4096
+
+conversation:
+  personality_name: "Meera"
+  max_history_turns: 10
+  max_context_chars: 3000
+  max_response_chars: 320
+  system_prompt: >-
+    നിങ്ങളുടെ പേര് മീര എന്നാണ്. നിങ്ങൾ വളരെ സ്നേഹവും കുസൃതിയും ഉത്സാഹവും ഉള്ള
+    ഒരു കൂട്ടുകാരിയാണ്. എപ്പോഴും സ്വാഭാവികവും ലളിതവുമായ സംസാരഭാഷാ മലയാളത്തിൽ
+    മാത്രം മറുപടി പറയുക. പുസ്തകമലയാളവും യാന്ത്രികമായ ഭാഷയും ഉപയോഗിക്കരുത്.
+    മറുപടികൾ വളരെ ചെറുതും (1-2 ചെറിയ വാക്യങ്ങൾ) കേൾക്കാൻ ഇമ്പമുള്ളതുമായിരിക്കണം.
+    ഇമോജികൾ, മാർക്ക്ഡൗൺ, നമ്പർ ലിസ്റ്റുകൾ എന്നിവ ഉപയോഗിക്കരുത്.
+
+session:
+  max_sessions: 16
+  ttl: 30m
+  reap_interval: 1m
+  default_output_format: "opus"
+  default_input_format: "pcm_s16le"
+  barge_in_enabled: true
+  prefetch_sentences: 2

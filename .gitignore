@@ -1,0 +1,42 @@
+# Secrets & local environment
+.env
+.env.local
+*.key
+*.pem
+
+# Compiled binaries & build artifacts
+bin/
+*.new
+*.exe
+*.out
+*.test
+
+# Downloaded AI models (large files — use scripts/download_models.sh)
+models/*.onnx
+models/*.gguf
+models/*/*.onnx
+models/*/*.txt
+!models/.gitkeep
+
+# Python virtual environments & cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs & temporary audio
+logs/
+*.log
+*.mp3
+*.wav
+*.pcm
+*.opus
+*.ogg
+
+# OS / Editor files
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
